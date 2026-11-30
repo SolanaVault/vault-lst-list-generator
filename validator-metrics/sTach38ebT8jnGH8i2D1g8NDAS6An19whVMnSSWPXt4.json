@@ -2,28 +2,34 @@
   "$schemaVersion": 1,
   "voteAccount": "sTach38ebT8jnGH8i2D1g8NDAS6An19whVMnSSWPXt4",
   "identity": "stacheBmGG5zMKuetUevAbc4m4dLbve1VPcpSur3voH",
-  "epoch": 1100,
+  "epoch": 1101,
   "sections": {
     "ranks": {
       "ok": true,
       "data": {
-        "epoch": 1100,
+        "epoch": 1101,
         "stakeSol": 3.005974097,
         "creditsLastEpoch": null,
-        "voteScore": null,
+        "voteScore": {
+          "epoch": 1100,
+          "scorePct": 0
+        },
         "country": null,
         "continent": null,
         "stake": {
           "global": {
             "rank": 662,
-            "of": 670
+            "of": 673
           },
           "vault": null,
           "country": null,
           "continent": null
         },
         "performance": {
-          "global": null,
+          "global": {
+            "rank": 670,
+            "of": 670
+          },
           "vault": null,
           "country": null,
           "continent": null
@@ -37,14 +43,6 @@
         "trackedSince": 1790219008531,
         "sampleIntervalMs": 60000,
         "epochs": [
-          {
-            "epoch": 1071,
-            "startAt": 1793232245219,
-            "endAt": 1793324644418,
-            "partial": false,
-            "delinquentMs": 92399199,
-            "incidents": 1
-          },
           {
             "epoch": 1072,
             "startAt": 1793324644418,
@@ -268,13 +266,21 @@
             "partial": false,
             "delinquentMs": 92339941,
             "incidents": 1
+          },
+          {
+            "epoch": 1100,
+            "startAt": 1795921624025,
+            "endAt": 1796013904067,
+            "partial": false,
+            "delinquentMs": 92280042,
+            "incidents": 1
           }
         ],
         "incidents": [
           {
             "startedAt": 1782040255631,
             "endedAt": null,
-            "durationMs": 13944110683,
+            "durationMs": 13986719395,
             "startSlot": 429535683,
             "endSlot": null
           }
@@ -401,13 +407,13 @@
       "ok": true,
       "data": {
         "basis": "cluster_epoch_average",
-        "epoch": 1099,
+        "epoch": 1100,
         "leaderSlotsPerEpoch": 0,
         "blockRewardsSol": 0,
         "mevSol": 0,
         "commissionPct": 5,
-        "clusterAvgRewardsPerLeaderSlotSol": 0.009391,
-        "clusterEpoch": 1099
+        "clusterAvgRewardsPerLeaderSlotSol": 0.0099227,
+        "clusterEpoch": 1100
       }
     }
   }
