@@ -1,49 +1,49 @@
 {
   "$schemaVersion": 1,
   "voteAccount": "FH9xcL7Fqkreq1wSkn2Vf7AfnMEyo2KK7QX32LTFndt6",
-  "identity": "E14p6tBtwUP4kknrYbLtqiMPpKRoqhv7bZpfVH2hKfAH",
-  "epoch": 1100,
+  "identity": "6VE9GiQPPkaYLJZ7eNKYbmtsxGj8gvuBJHnQYiU3aRMy",
+  "epoch": 1101,
   "sections": {
     "ranks": {
       "ok": true,
       "data": {
-        "epoch": 1100,
-        "stakeSol": 183317.58122864,
+        "epoch": 1101,
+        "stakeSol": 164503.459171897,
         "creditsLastEpoch": null,
         "voteScore": {
-          "epoch": 1099,
-          "scorePct": 99.9614193526524
+          "epoch": 1100,
+          "scorePct": 88.31020152251025
         },
         "country": "Germany",
         "continent": "Europe",
         "stake": {
           "global": {
-            "rank": 309,
-            "of": 670
+            "rank": 342,
+            "of": 673
           },
           "vault": null,
           "country": {
-            "rank": 88,
+            "rank": 98,
             "of": 182
           },
           "continent": {
-            "rank": 212,
+            "rank": 235,
             "of": 411
           }
         },
         "performance": {
           "global": {
-            "rank": 372,
-            "of": 665
+            "rank": 640,
+            "of": 670
           },
           "vault": null,
           "country": {
-            "rank": 107,
-            "of": 181
+            "rank": 172,
+            "of": 182
           },
           "continent": {
-            "rank": 228,
-            "of": 408
+            "rank": 390,
+            "of": 411
           }
         }
       }
@@ -55,14 +55,6 @@
         "trackedSince": 1790219008531,
         "sampleIntervalMs": 60000,
         "epochs": [
-          {
-            "epoch": 1071,
-            "startAt": 1793232245219,
-            "endAt": 1793324644418,
-            "partial": false,
-            "delinquentMs": 0,
-            "incidents": 0
-          },
           {
             "epoch": 1072,
             "startAt": 1793324644418,
@@ -286,9 +278,24 @@
             "partial": false,
             "delinquentMs": 0,
             "incidents": 0
+          },
+          {
+            "epoch": 1100,
+            "startAt": 1795921624025,
+            "endAt": 1796013904067,
+            "partial": false,
+            "delinquentMs": 426550,
+            "incidents": 1
           }
         ],
         "incidents": [
+          {
+            "startedAt": 1796010687583,
+            "endedAt": 1796011114133,
+            "durationMs": 426550,
+            "startSlot": 475617418,
+            "endSlot": 475619216
+          },
           {
             "startedAt": 1794157382394,
             "endedAt": 1794209254582,
@@ -358,15 +365,15 @@
     "software": {
       "ok": true,
       "data": {
-        "version": "4.4.2",
-        "commissionPct": 5,
+        "version": "unknown",
+        "commissionPct": 0,
         "delinquent": false,
-        "lastVote": 475222724,
-        "rootSlot": 475222724,
-        "skipRatePct": 0,
-        "epochCredits": 1765621471,
-        "credits": 496725280614,
-        "activatedStakeSol": 183317.58122864,
+        "lastVote": 475635811,
+        "rootSlot": 475635811,
+        "skipRatePct": null,
+        "epochCredits": 689226059,
+        "credits": 523442248591,
+        "activatedStakeSol": 164503.459171897,
         "sfdp": {
           "identity": "fhsM2sxME8cHrrk3qvtMsRRDv5AoLFja7NjNnHeYZxe",
           "participant": {
@@ -442,13 +449,13 @@
       "ok": true,
       "data": {
         "basis": "cluster_epoch_average",
-        "epoch": 1099,
-        "leaderSlotsPerEpoch": 187,
-        "blockRewardsSol": 1.76,
-        "mevSol": 0.51,
-        "commissionPct": 5,
-        "clusterAvgRewardsPerLeaderSlotSol": 0.009391,
-        "clusterEpoch": 1099
+        "epoch": 1100,
+        "leaderSlotsPerEpoch": 167,
+        "blockRewardsSol": 1.66,
+        "mevSol": 0.49,
+        "commissionPct": 0,
+        "clusterAvgRewardsPerLeaderSlotSol": 0.0099227,
+        "clusterEpoch": 1100
       }
     }
   }
