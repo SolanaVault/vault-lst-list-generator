@@ -2,17 +2,17 @@
   "$schemaVersion": 1,
   "voteAccount": "Gar9q7Ru2sKfVxFnR5xmV8GieJeUSTp7Uf3ixai9BQKS",
   "identity": "2bpfa8JbFfZUGUsedDsemu6vQUxbhcEM8ALSH3PgXd2d",
-  "epoch": 1102,
+  "epoch": 1103,
   "sections": {
     "ranks": {
       "ok": true,
       "data": {
-        "epoch": 1102,
-        "stakeSol": 30075.84131916,
+        "epoch": 1103,
+        "stakeSol": 30079.953519494,
         "creditsLastEpoch": null,
         "voteScore": {
-          "epoch": 1101,
-          "scorePct": 87.21277518082708
+          "epoch": 1102,
+          "scorePct": 86.86481993353293
         },
         "country": "Finland",
         "continent": "Europe",
@@ -27,13 +27,13 @@
             "of": 2
           },
           "continent": {
-            "rank": 370,
+            "rank": 369,
             "of": 412
           }
         },
         "performance": {
           "global": {
-            "rank": 638,
+            "rank": 631,
             "of": 673
           },
           "vault": null,
@@ -42,7 +42,7 @@
             "of": 2
           },
           "continent": {
-            "rank": 392,
+            "rank": 384,
             "of": 412
           }
         }
@@ -55,14 +55,6 @@
         "trackedSince": 1790219008531,
         "sampleIntervalMs": 60000,
         "epochs": [
-          {
-            "epoch": 1073,
-            "startAt": 1793417104570,
-            "endAt": 1793509564801,
-            "partial": false,
-            "delinquentMs": 0,
-            "incidents": 0
-          },
           {
             "epoch": 1074,
             "startAt": 1793509564801,
@@ -286,6 +278,14 @@
             "partial": false,
             "delinquentMs": 0,
             "incidents": 0
+          },
+          {
+            "epoch": 1102,
+            "startAt": 1796106363910,
+            "endAt": 1796199004043,
+            "partial": false,
+            "delinquentMs": 0,
+            "incidents": 0
           }
         ],
         "incidents": [
@@ -314,7 +314,7 @@
     "bonds": {
       "ok": true,
       "data": {
-        "epoch": 1102,
+        "epoch": 1103,
         "jpool": null,
         "marinade": null,
         "select": null,
@@ -327,12 +327,12 @@
         "version": "4.3.0-rc.1",
         "commissionPct": 8,
         "delinquent": false,
-        "lastVote": 476172305,
-        "rootSlot": 476172305,
-        "skipRatePct": null,
-        "epochCredits": 547666568,
-        "credits": 148627396050,
-        "activatedStakeSol": 30075.84131916,
+        "lastVote": 476678375,
+        "rootSlot": 476678375,
+        "skipRatePct": 1500,
+        "epochCredits": 2068169704,
+        "credits": 154617682160,
+        "activatedStakeSol": 30079.953519494,
         "sfdp": {
           "identity": "2bpfa8JbFfZUGUsedDsemu6vQUxbhcEM8ALSH3PgXd2d",
           "participant": {
@@ -340,21 +340,6 @@
             "onboardingEpoch": null
           },
           "requirements": [
-            {
-              "epoch": 1102,
-              "agave": {
-                "min": "4.4.2",
-                "max": null
-              },
-              "frankendancer": {
-                "min": "client not allowed",
-                "max": null
-              },
-              "firedancer": {
-                "min": "26.10.6",
-                "max": null
-              }
-            },
             {
               "epoch": 1103,
               "agave": {
@@ -399,6 +384,21 @@
                 "min": "26.10.6",
                 "max": null
               }
+            },
+            {
+              "epoch": 1106,
+              "agave": {
+                "min": "4.5.0-rc.1",
+                "max": null
+              },
+              "frankendancer": {
+                "min": "client not allowed",
+                "max": null
+              },
+              "firedancer": {
+                "min": "26.11.1",
+                "max": null
+              }
             }
           ]
         }
@@ -408,13 +408,13 @@
       "ok": true,
       "data": {
         "basis": "cluster_epoch_average",
-        "epoch": 1101,
+        "epoch": 1102,
         "leaderSlotsPerEpoch": 31,
         "blockRewardsSol": 0.38,
         "mevSol": 0.1,
         "commissionPct": 8,
-        "clusterAvgRewardsPerLeaderSlotSol": 0.0121671,
-        "clusterEpoch": 1101
+        "clusterAvgRewardsPerLeaderSlotSol": 0.0122348,
+        "clusterEpoch": 1102
       }
     }
   }

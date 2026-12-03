@@ -2,23 +2,23 @@
   "$schemaVersion": 1,
   "voteAccount": "pine9rHVDS1pjwdhYkx3vRyaAyRd5KPDKXZEXAqvxcX",
   "identity": "pineXRUnbaLNFMxaM3zBmFfTiKgQMGqT9jYHXZWq2Fw",
-  "epoch": 1102,
+  "epoch": 1103,
   "sections": {
     "ranks": {
       "ok": true,
       "data": {
-        "epoch": 1102,
-        "stakeSol": 72885.817169133,
+        "epoch": 1103,
+        "stakeSol": 74446.524742693,
         "creditsLastEpoch": null,
         "voteScore": {
-          "epoch": 1101,
-          "scorePct": 100.11420539267668
+          "epoch": 1102,
+          "scorePct": 99.43432599440185
         },
         "country": "Japan",
         "continent": "Asia",
         "stake": {
           "global": {
-            "rank": 544,
+            "rank": 543,
             "of": 673
           },
           "vault": null,
@@ -27,22 +27,22 @@
             "of": 51
           },
           "continent": {
-            "rank": 88,
+            "rank": 89,
             "of": 113
           }
         },
         "performance": {
           "global": {
-            "rank": 532,
+            "rank": 540,
             "of": 673
           },
           "vault": null,
           "country": {
-            "rank": 40,
+            "rank": 36,
             "of": 51
           },
           "continent": {
-            "rank": 91,
+            "rank": 88,
             "of": 113
           }
         }
@@ -55,14 +55,6 @@
         "trackedSince": 1790219008531,
         "sampleIntervalMs": 60000,
         "epochs": [
-          {
-            "epoch": 1073,
-            "startAt": 1793417104570,
-            "endAt": 1793509564801,
-            "partial": false,
-            "delinquentMs": 0,
-            "incidents": 0
-          },
           {
             "epoch": 1074,
             "startAt": 1793509564801,
@@ -286,6 +278,14 @@
             "partial": false,
             "delinquentMs": 0,
             "incidents": 0
+          },
+          {
+            "epoch": 1102,
+            "startAt": 1796106363910,
+            "endAt": 1796199004043,
+            "partial": false,
+            "delinquentMs": 0,
+            "incidents": 0
           }
         ],
         "incidents": [
@@ -321,25 +321,25 @@
     "bonds": {
       "ok": true,
       "data": {
-        "epoch": 1102,
+        "epoch": 1103,
         "jpool": {
-          "balanceSol": 6.054016401236656,
+          "balanceSol": 6.054738745071383,
           "solSol": 0.999999914,
           "jsolAmount": 3.637211282,
-          "jsolRateSol": 1.3895306308567246,
+          "jsolRateSol": 1.3897292291175134,
           "requiredSol": 2.1e-8,
           "securityRequiredSol": 0,
           "performanceRequiredSol": 2.1e-8,
           "level": "Healthy",
           "healthFraction": 1,
-          "jpoolStakeSol": 0.002701845,
+          "jpoolStakeSol": 0.002702019,
           "directStakeSol": 0,
           "targetStakeSol": 0,
           "slotCategory": "Unassigned",
-          "targetApyPct": 5.1601164,
-          "apyDeficitPct": 0.27210936,
+          "targetApyPct": 5.164971,
+          "apyDeficitPct": 0.27262494000000004,
           "suspended": false,
-          "epoch": 1102
+          "epoch": 1103
         },
         "marinade": null,
         "select": null,
@@ -352,12 +352,12 @@
         "version": "4.4.2",
         "commissionPct": 5,
         "delinquent": false,
-        "lastVote": 476172298,
-        "rootSlot": 476172285,
+        "lastVote": 476678373,
+        "rootSlot": 476678345,
         "skipRatePct": 0,
-        "epochCredits": 4172831330,
-        "credits": 386325732343,
-        "activatedStakeSol": 72885.817169133,
+        "epochCredits": 3668280852,
+        "credits": 398800615103,
+        "activatedStakeSol": 74446.524742693,
         "sfdp": {
           "identity": "pineXRUnbaLNFMxaM3zBmFfTiKgQMGqT9jYHXZWq2Fw",
           "participant": {
@@ -365,21 +365,6 @@
             "onboardingEpoch": 845
           },
           "requirements": [
-            {
-              "epoch": 1102,
-              "agave": {
-                "min": "4.4.2",
-                "max": null
-              },
-              "frankendancer": {
-                "min": "client not allowed",
-                "max": null
-              },
-              "firedancer": {
-                "min": "26.10.6",
-                "max": null
-              }
-            },
             {
               "epoch": 1103,
               "agave": {
@@ -424,6 +409,21 @@
                 "min": "26.10.6",
                 "max": null
               }
+            },
+            {
+              "epoch": 1106,
+              "agave": {
+                "min": "4.5.0-rc.1",
+                "max": null
+              },
+              "frankendancer": {
+                "min": "client not allowed",
+                "max": null
+              },
+              "firedancer": {
+                "min": "26.11.1",
+                "max": null
+              }
             }
           ]
         }
@@ -433,13 +433,13 @@
       "ok": true,
       "data": {
         "basis": "cluster_epoch_average",
-        "epoch": 1101,
-        "leaderSlotsPerEpoch": 74,
-        "blockRewardsSol": 0.9,
+        "epoch": 1102,
+        "leaderSlotsPerEpoch": 76,
+        "blockRewardsSol": 0.93,
         "mevSol": 0.25,
         "commissionPct": 5,
-        "clusterAvgRewardsPerLeaderSlotSol": 0.0121671,
-        "clusterEpoch": 1101
+        "clusterAvgRewardsPerLeaderSlotSol": 0.0122348,
+        "clusterEpoch": 1102
       }
     }
   }
