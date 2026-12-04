@@ -13,24 +13,39 @@ jobs:
   publish-validator-metrics:
     name: Publish validator metrics
     runs-on: ubuntu-latest
+    # The publisher finishes in ~6 min, but each failed URL can now burn
+    # 4 attempts x 15 s plus backoff, and publish only happens at the very
+    # end. A wedged upstream used to sit there until the 6 h runner kill;
+    # fail visibly well before that instead. Kept ABOVE the worst case: each
+    # unit first reads its previous file (PREVIOUS_READ_ATTEMPTS 2 x 10 s)
+    # and then issues its section fetches concurrently (4 x 15 s + capped
+    # backoff ~ 64 s), so one chunk of `concurrency` units costs <= ~85 s
+    # even when every upstream answers at the timeout — 528 validators / 3
+    # = 176 sequential chunks => ~4.1 h when the upstream is degraded
+    # rather than dead. 300 min clears that with margin while still failing
+    # well before the old 6 h kill: hitting the timeout discards hours of
+    # work and publishes nothing, which is strictly worse, so the cap must
+    # stay above the alive-but-slow case.
+    timeout-minutes: 300
     permissions:
       contents: write
 
     steps:
       - name: Checkout
         id: checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
 
       - name: Setup Node.js
         id: setup-node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 20.19.0
-          # `cache: npm` mirrors the green run.yml rather than `cache: yarn`,
-          # which the repo has never exercised on a runner.
-          cache: npm
+          # The repo is yarn-only (`packageManager: yarn@1.22.22`, yarn.lock,
+          # `yarn install` below), so `cache: npm` could never find anything to
+          # restore and emitted "Failed to restore: npm cache is not found".
+          cache: yarn
 
       - name: Install Dependencies
         id: yarn-ci

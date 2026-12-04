@@ -140,6 +140,12 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 type Options = {
 	baseUrl: string;
 	outDir?: string;
+	// Test-only override of where previous published files are read from
+	// (fetchPreviousJson). Production and the cron workflow never pass it;
+	// the end-to-end test aims it at a local server so the "index.json
+	// could not be read" path is hermetic (otherwise the raw-GitHub
+	// fallback would fetch whatever main currently publishes).
+	publishedBaseUrl?: string;
 	sample?: number;
 	votes?: string[];
 	force: boolean;
@@ -195,6 +201,9 @@ const parseArgs = (argv: string[]): Options => {
 			case "--base-url":
 				options.baseUrl = value().replace(/\/+$/, "");
 				break;
+			case "--published-base-url":
+				options.publishedBaseUrl = value().replace(/\/+$/, "");
+				break;
 			case "--concurrency": {
 				options.concurrency = Number(value());
 				if (
@@ -214,7 +223,8 @@ const parseArgs = (argv: string[]): Options => {
 };
 
 // Request counters so the cron log shows what a run cost. Each logical
-// request counts once even if the retry helper made up to 3 HTTP attempts.
+// request counts once even if the retry helper made up to 4 HTTP attempts
+// (UPSTREAM_FETCH_ATTEMPTS in helpers/metricsFetch.ts).
 let upstreamRequestCount = 0;
 let previousFileReadCount = 0;
 
@@ -248,20 +258,44 @@ const fetchUpstreamText = async (
 // comment there records why we deliberately do NOT suppress writes on an
 // unknown previous state instead. A 404 is a definite answer ("no previous
 // file"), so it is never retried.
-const fetchPreviousJson = async (
+// The three answers a previous-file read can give. Collapsing them into one
+// nullable payload once made a failed index.json read indistinguishable from
+// "there is no previous data": the run rebuilt the miss book from nothing,
+// published the reset as evidence the page had always been healthy, and went
+// GREEN. status keeps the difference alive to the gate (see evaluateRunExit).
+export type PreviousJson =
+	// A definite answer: HTTP 404 (a 404 for a validator added this run is
+	// completely normal; so is a missing index.json on the very first run).
+	| { status: "absent" }
+	 // We read something. It may still be junk — callers verify the shape.
+	| { status: "found"; data: unknown }
+	// We do NOT know: 5xx, timeout, or unparseable JSON. Never evidence of
+	// absence.
+	| { status: "unreadable" };
+
+// Exported so the absent-vs-unreadable split is pinned directly (fetch
+// mocked); production goes through run()'s index read + fetchPreviousJson.
+export const readPreviousJson = async (
 	file: string,
 	localDir?: string,
-): Promise<unknown | null> => {
+	publishedBaseUrl: string = PUBLISHED_BASE_URL,
+): Promise<PreviousJson> => {
 	previousFileReadCount += 1;
+	// A local file that EXISTS but cannot be read/parsed is not evidence of
+	// absence: remember it so the fallback 404 cannot downgrade "unreadable"
+	// to "definitely absent" (the out dir is the last run's own output — if
+	// it is corrupt, the state is lost, not missing).
+	let localUnreadable = false;
 	if (localDir) {
 		try {
 			const raw = fs.readFileSync(
 				path.join(localDir, "validator-metrics", file),
 				"utf8",
 			);
-			return JSON.parse(raw);
+			return { status: "found", data: JSON.parse(raw) };
 		} catch (error) {
 			if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
+				localUnreadable = true;
 				console.error(
 					`Could not read previous validator-metrics/${file} from ${localDir}, falling back to raw HTTP:`,
 					error,
@@ -270,10 +304,11 @@ const fetchPreviousJson = async (
 		}
 	}
 	let lastError: unknown;
+	let definiteAbsence = false;
 	for (let attempt = 1; attempt <= PREVIOUS_READ_ATTEMPTS; attempt++) {
 		try {
 			const response = await fetch(
-				`${PUBLISHED_BASE_URL}/validator-metrics/${file}`,
+				`${publishedBaseUrl}/validator-metrics/${file}`,
 				{ signal: AbortSignal.timeout(PREVIOUS_READ_TIMEOUT_MS) },
 			);
 			if (!response.ok) {
@@ -283,10 +318,11 @@ const fetchPreviousJson = async (
 				httpError.status = response.status;
 				throw httpError;
 			}
-			return await response.json();
+			return { status: "found", data: await response.json() };
 		} catch (error) {
 			lastError = error;
 			if ((error as { status?: number }).status === 404) {
+				definiteAbsence = true;
 				break;
 			}
 		}
@@ -295,7 +331,24 @@ const fetchPreviousJson = async (
 		`Could not read previous validator-metrics/${file}, continuing without it:`,
 		lastError,
 	);
-	return null;
+	if (definiteAbsence && !localUnreadable) {
+		return { status: "absent" };
+	}
+	return { status: "unreadable" };
+};
+
+// Payload-only view for every caller that treats "no data" uniformly (the
+// per-validator carries and cluster.json — a 404 for a validator added this
+// run must NOT become fatal there; unchanged(null) then conservatively
+// re-commits, exactly as before). Only the index.json book read consumes
+// the status itself.
+const fetchPreviousJson = async (
+	file: string,
+	localDir?: string,
+	publishedBaseUrl?: string,
+): Promise<unknown | null> => {
+	const read = await readPreviousJson(file, localDir, publishedBaseUrl);
+	return read.status === "found" ? read.data ?? null : null;
 };
 
 // Collect every key whose name contains "vote" (case-insensitive) whose value
@@ -446,10 +499,16 @@ const isUpstreamFailure = (section: Section): boolean =>
 	!section.ok && section.reason === "upstream_error";
 
 // Final value for one per-validator section. A failed fetch must never
-// destroy a previously good ok:true payload: keep the previous section (the
-// fetch failure is still collected in `failures`, so the cron goes red while
-// the page keeps its real numbers). When the previous section was itself a
-// failure there is nothing to serve, so the new failure wins as before.
+// destroy a previously good payload: keep the previous section (the fetch
+// failure is still collected in `failures` and judged by the exit gate
+// below, while the page keeps its real numbers). A previous section counts
+// as carriable unless it was ITSELF an upstream failure — that includes the
+// authoritative ok:false states: had this fetch succeeded it would have
+// published the very same not_found/not_recorded payload, so keeping it is
+// honest and byte-stable, while flipping a calm "validator opt-in required"
+// card to "upstream_error" would make a gateway blip look like data loss.
+// Only a previous upstream_error leaves nothing to swallow into, and the
+// new failure then wins as before.
 export const resolveSectionValue = (
 	freshSection: Section | undefined,
 	previousSection: Section | undefined,
@@ -460,11 +519,42 @@ export const resolveSectionValue = (
 	if (
 		isUpstreamFailure(freshSection) &&
 		previousSection !== undefined &&
-		previousSection.ok
+		!isUpstreamFailure(previousSection)
 	) {
 		return previousSection;
 	}
 	return freshSection;
+};
+
+// The section payload a failed fetch would actually carry forward, or null
+// when there is nothing carriable. One path for both the carriable check and
+// anything else that needs to know what would be served (including the
+// sfdp-inside-software.data special case), so they can never disagree.
+// Must stay in sync with resolveSectionValue.
+const carriedSectionFor = (
+	previousSections: Record<string, unknown> | null,
+	section: string,
+): unknown => {
+	if (!previousSections) {
+		return null;
+	}
+	if (section === "sfdp") {
+		const software = previousSections.software;
+		if (
+			isSection(software) &&
+			software.ok &&
+			isRecord(software.data) &&
+			isRecord(software.data.sfdp)
+		) {
+			return software.data.sfdp;
+		}
+		return null;
+	}
+	// Same rule as resolveSectionValue: any previous section that is not
+	// itself an upstream failure is carriable, the authoritative ok:false
+	// states included.
+	const carried = previousSections[section];
+	return isSection(carried) && !isUpstreamFailure(carried) ? carried : null;
 };
 
 // True when a failed fetch of `section` would be answered with carried
@@ -474,21 +564,514 @@ export const resolveSectionValue = (
 const hasCarriablePrevious = (
 	previousSections: Record<string, unknown> | null,
 	section: string,
-): boolean => {
-	if (!previousSections) {
-		return false;
+): boolean => carriedSectionFor(previousSections, section) !== null;
+
+// Single source of truth for the identity of a failure: the published/log
+// message, the miss book below and the exit gate's matching all build from
+// this key, so they can never drift apart.
+export const failureKey = (voteAccount: string | null, section: string) =>
+	voteAccount
+		? `${voteAccount}: ${section} fetch failed:`
+		: `${section} fetch failed:`;
+
+// Structured companion to `failures` — whose string shape is index.json wire
+// format and must not change. One entry per pushed failure, collected at the
+// same two sites as `failures` (index-aligned), feeding the exit gate and the
+// published miss book below.
+export type FailureEntry = {
+	key: string;
+	servedPrevious: boolean;
+};
+
+// One page in the miss book published as index.json `stale`: a key that is
+// still being answered from previous data. firstStaleAt is the ISO stamp of
+// the FIRST run that had to carry it (purely a human diagnostic, surfaced on
+// the operator's summary lines), misses counts CONSECUTIVE attempted misses,
+// and lastTouchedAt is the run that CREATED or INCREMENTED the record — i.e.
+// the last time the section was actually attempted and missed. A run that
+// merely carried the record (section not due) leaves every stamp untouched:
+// lastTouchedAt must remember the last real touch, not the last bookkeeping
+// pass — the 6 h cron would otherwise keep every stamp younger than every
+// expiry window and a months-quiet record would page a fresh blip as a
+// "second consecutive failed attempt" the moment the section is revisited.
+// Lives in index.json — the one published artifact that changes every run —
+// because per-validator files are deliberately timestamp-free (byte
+// stability) and `failures` alone is cadence-blind: with sfdp due daily and
+// the cron firing every ~6 h, most runs never attempt the section, so any
+// history kept only at attempt time is invisible exactly when it matters.
+export type StaleRecord = {
+	key: string;
+	firstStaleAt: string;
+	lastTouchedAt: string;
+	misses: number;
+};
+
+// The vote account AND section a failure key names (either may be null).
+// Keys are machine-built by failureKey ("${vote}: ${section} fetch failed:"
+// / "${section} fetch failed:"), so this reverse-parse only ever sees shapes
+// we wrote. Unparseable key => both null (exempt from the miss book's
+// delisting filter, and on the flat expiry window below); the section-only
+// cluster-epochs key => vote null (delisting-exempt) with its real section.
+const parseFailureKey = (
+	key: string,
+): { voteAccount: string | null; section: string | null } => {
+	const match = /^(?:(.+): )?(\S+) fetch failed:$/.exec(key);
+	if (!match) {
+		return { voteAccount: null, section: null };
 	}
-	if (section === "sfdp") {
-		const software = previousSections.software;
-		return (
-			isSection(software) &&
-			software.ok &&
-			isRecord(software.data) &&
-			isRecord(software.data.sfdp)
+	return { voteAccount: match[1] ?? null, section: match[2] ?? null };
+};
+
+// A record nobody has attempted in 3 full refresh cadences says nothing
+// about NOW: a section can go silently unattempted for months (sfdp stops
+// being attempted entirely when identity goes null), and only ATTEMPTED
+// sections ever clear their records — an unattempted one just ages.
+// Without an expiry, one genuine blip months after the last attempt pages
+// as a false "second consecutive failed attempt" (the attempts were not
+// consecutive). Reuses REFRESH_AGE_MS: 3 x the section's own cadence, so a
+// record's life is exactly as long as "should have been attempted again by
+// now, multiple times".
+const STALE_EXPIRY_CYCLES = 3;
+// Keys with no section cadence to multiply (cluster-epochs, unparseable): a
+// flat week — long enough that any real cadence gap is over, short enough
+// that a blip from last quarter cannot page.
+const STALE_EXPIRY_NO_CADENCE_MS = 7 * 24 * 60 * 60_000;
+
+// section -> refresh cadence, or null. Single source REFRESH_AGE_MS — the
+// same table isSectionDue reads; an exported helper with no caller is
+// exactly what killed sectionCadenceMs last round, this arm is the caller.
+export const sectionCadenceMs = (section: string): number | null => {
+	const ageMs: number | undefined = REFRESH_AGE_MS[section];
+	return typeof ageMs === "number" && Number.isFinite(ageMs) ? ageMs : null;
+};
+
+// An outage touching a serious share of the set in ONE run is systematic,
+// not a blip, even when every single failure is carried. Floor of 10 so
+// small runs (and --out-dir demos) never trip the count gate on noise.
+export const failureThreshold = (totalValidators: number): number =>
+	Math.max(10, Math.ceil(totalValidators / 50));
+
+// Expiry window for one key: 3 full cadences, or the flat week when the
+// key carries no cadence (cluster-epochs, unparseable).
+const staleExpiryMs = (key: string): number => {
+	const { section } = parseFailureKey(key);
+	const cadenceMs = section === null ? null : sectionCadenceMs(section);
+	return cadenceMs === null
+		? STALE_EXPIRY_NO_CADENCE_MS
+		: STALE_EXPIRY_CYCLES * cadenceMs;
+};
+
+// One survivor page / the drop tally of normalizeStaleRecords. MALFORMED
+// means "could never have been a record" (non-object, key missing or not a
+// string, missing/unparseable lastTouchedAt — the stamp the whole expiry
+// discipline hangs on, so a member without it is not "old", it is junk).
+// EXPIRED means "was a record, its last real touch just predates its
+// window" — a legitimate state that legitimately empties the book over
+// time. indexBookOf needs the distinction: an array that sanitizes to
+// nothing via EXPIRED drops is a book that honestly aged out; one that
+// sanitizes to nothing via MALFORMED drops is a CORRUPTED book laundered
+// into "the page has always been healthy", and is handled like an
+// unreadable one (see indexBookOf).
+type StaleBook = {
+	records: Map<
+		string,
+		{ firstStaleAt: string; lastTouchedAt: string; misses: number }
+	>;
+	malformed: number;
+	expired: number;
+};
+
+// The published `stale` value, sanitized AND expiry-filtered: a published
+// file is untrusted input. null/non-array => empty; members must be objects
+// with a string key (first wins on duplicates); a non-finite or missing
+// misses reads as 1 (a first miss — the conservative reading: it takes
+// another failed attempt to page); an unparseable firstStaleAt reads as now
+// (diagnostic only, so it just gets a plausible stamp). Missing or
+// unparseable lastTouchedAt => the whole member is DROPPED as malformed — a
+// corrupt book must not keep a record alive forever — and so is any record
+// whose last real touch predates its expiry window (dropped as expired),
+// by the same rule the exit gate's repeat arm uses (evaluateRunExit and
+// buildStaleState share this one filter, so the gate and the published
+// book can never disagree on what is open). Never throws.
+const normalizeStaleRecords = (previousStale: unknown, nowMs: number): StaleBook => {
+	const book: StaleBook = {
+		records: new Map<
+			string,
+			{ firstStaleAt: string; lastTouchedAt: string; misses: number }
+		>(),
+		malformed: 0,
+		expired: 0,
+	};
+	if (!Array.isArray(previousStale)) {
+		return book;
+	}
+	const nowIso = new Date(nowMs).toISOString();
+	for (const item of previousStale) {
+		if (!isRecord(item) || typeof item.key !== "string") {
+			book.malformed += 1;
+			continue;
+		}
+		if (book.records.has(item.key)) {
+			continue; // duplicate: first member wins, not a drop
+		}
+		if (typeof item.lastTouchedAt !== "string" || Number.isNaN(Date.parse(item.lastTouchedAt))) {
+			book.malformed += 1;
+			continue;
+		}
+		if (nowMs - Date.parse(item.lastTouchedAt) > staleExpiryMs(item.key)) {
+			book.expired += 1;
+			continue;
+		}
+		const firstStaleAt =
+			typeof item.firstStaleAt === "string" &&
+			!Number.isNaN(Date.parse(item.firstStaleAt))
+				? item.firstStaleAt
+				: nowIso;
+		const misses =
+			typeof item.misses === "number" && Number.isFinite(item.misses)
+				? Math.max(1, Math.floor(item.misses))
+				: 1;
+		book.records.set(item.key, {
+			firstStaleAt,
+			lastTouchedAt: item.lastTouchedAt,
+			misses,
+		});
+	}
+	return book;
+};
+
+// Merge this run's sinks into the previous miss book. Exported, pure, and
+// called by run() exactly once (before index.json is serialized) so tests
+// exercise the real bookkeeping. Rules:
+//   carried this run (servedPrevious)  -> prior ? {firstStaleAt kept,
+//     lastTouchedAt=now, misses+1} : {firstStaleAt=now, lastTouchedAt=now,
+//     misses=1}. (A prior that expired — e.g. attempted for the first time
+//     in months — is gone from the normalized view, so the fresh record
+//     starts at misses 1 and the gate treats it as a first blip, never a
+//     repeat.)
+//   previous key, attempted AND succeeded (in refetchedKeys) -> dropped
+//   previous key, NOT attempted at all this run -> carried UNCHANGED,
+//     stamps and all (re-stamping on carry would make the expiry above
+//     unreachable — the 6 h cron would refresh every record before any
+//     3-cadence window could elapse — and would let a months-quiet key
+//     page a fresh blip as a false repeat: FIX 2's whole reason to exist).
+//     Byte-unchanged carry is also what lets the alarm survive cadence
+//     gaps (sfdp attempted ~daily, runs fire ~every 6 h, so most runs
+//     never touch it)
+//   previous key whose vote account left the set -> dropped, so a delisted
+//     validator cannot live in the state forever; keys with no vote part
+//     (cluster-epochs, unparseable) are exempt by construction
+// Sorted by key so the published bytes are stable whenever the state is.
+export const buildStaleState = (
+	previousStale: unknown,
+	staleSections: FailureEntry[],
+	refetchedKeys: Set<string>,
+	currentVoteAccounts: string[],
+	nowMs: number,
+): StaleRecord[] => {
+	const nowIso = new Date(nowMs).toISOString();
+	const previous = normalizeStaleRecords(previousStale, nowMs).records;
+	const byKey = new Map<string, StaleRecord>();
+	for (const entry of staleSections) {
+		if (!entry.servedPrevious) {
+			continue;
+		}
+		const prior = previous.get(entry.key);
+		byKey.set(
+			entry.key,
+			prior
+				? {
+						key: entry.key,
+						firstStaleAt: prior.firstStaleAt,
+						lastTouchedAt: nowIso,
+						misses: prior.misses + 1,
+					}
+				: {
+						key: entry.key,
+						firstStaleAt: nowIso,
+						lastTouchedAt: nowIso,
+						misses: 1,
+					},
 		);
 	}
-	const carried = previousSections[section];
-	return isSection(carried) && carried.ok;
+	const currentVotes = new Set(currentVoteAccounts);
+	for (const [key, record] of previous) {
+		if (byKey.has(key) || refetchedKeys.has(key)) {
+			continue;
+		}
+		const { voteAccount } = parseFailureKey(key);
+		if (voteAccount !== null && !currentVotes.has(voteAccount)) {
+			continue;
+		}
+		byKey.set(key, {
+			key,
+			firstStaleAt: record.firstStaleAt,
+			lastTouchedAt: record.lastTouchedAt,
+			misses: record.misses,
+		});
+	}
+	return [...byKey.values()].sort((a, b) =>
+		a.key < b.key ? -1 : a.key > b.key ? 1 : 0,
+	);
+};
+
+// Split the previous index.json read into "is the miss book loadable" and
+// "what does it say". A 404 (absent) and a found record without a stale key
+// (the first run after the feature shipped) are definite "there is no book"
+// — a NORMAL state (first run, validator added this run); anything else we
+// could not load — 5xx/timeout/parse-failed (status unreadable), a found
+// body that is not an object, a stale that is present but not an array, OR
+// a stale array in which NOTHING survives as a record and nothing survived
+// as merely-expired — is the BLOCKER case: without the book the repeats arm
+// cannot be trusted, and republishing would overwrite the accumulated
+// misses with a rebuild from nothing. The last clause closes the
+// corrupt-array route to the same wipe: {stale: [<junk>]} sanitized to []
+// and trusted would publish "the page has always been healthy" from a
+// file that is actually broken. All-expired legitimately empties the book
+// (loadable — normal ageing, not corruption); a mix of survivors/garbage
+// stays loadable (the usual sanitize-tolerant published-data rule).
+const indexBookOf = (
+	read: PreviousJson,
+	nowMs: number,
+): {
+	loadable: boolean;
+	stale: unknown;
+	normalized: StaleBook["records"];
+} => {
+	const unloadable = (): { loadable: boolean; stale: unknown; normalized: StaleBook["records"] } => ({
+		loadable: false,
+		stale: [],
+		normalized: new Map(),
+	});
+	const emptyBook = () => ({ loadable: true, stale: [], normalized: new Map() });
+	if (read.status !== "found") {
+		return read.status === "absent" ? emptyBook() : unloadable();
+	}
+	if (!isRecord(read.data)) {
+		return unloadable();
+	}
+	if (read.data.stale === undefined) {
+		return emptyBook();
+	}
+	if (!Array.isArray(read.data.stale)) {
+		return unloadable();
+	}
+	const book = normalizeStaleRecords(read.data.stale, nowMs);
+	if (read.data.stale.length > 0 && book.records.size === 0 && book.expired === 0) {
+		return unloadable(); // every member malformed: corrupted, not empty
+	}
+	return { loadable: true, stale: read.data.stale, normalized: book.records };
+};
+
+// THE exit gate, one call and no logic left in run() so the test suite can
+// exercise the production path. Split the blunt "any failure is red" signal:
+//   hard    = reader would see blank data (nothing carried forward) => red
+//   repeats = this run's attempt at the key failed AND the miss book already
+//             has a record for it — this is at least the SECOND recorded
+//             failed attempt => red. A single blip never gets a second
+//             failed attempt (the next attempt succeeds and clears the
+//             record), so this cannot resurrect the false red we were
+//             fixing; conversely a section that stays broken is caught at
+//             its very next attempt — no waiting out an age threshold while
+//             the page silently serves old data. A record merely CARRIED
+//             without an attempt (cadence gap) is not a miss and stays
+//             green: only attempted-and-failed entries reach this arm. A
+//             record EXPIRED by the window above is not open at all (the
+//             shared normalizeStaleRecords filter drops it here AND in
+//             buildStaleState, so a months-quiet key plus one genuine 502
+//             is a fresh first blip, never a false repeat).
+//   stale   = first attempted miss => loud, but green.
+//   bookUnreadable = the book could not be loaded AND something was served
+//             from previous data this run => hard. A failed index.json read
+//             must never both disarm the alarm and wipe the accumulator.
+//             When nothing is carried, staying green is acceptable: the only
+//             cost is a possibly-forgotten counter for a section NOT
+//             currently served stale, and such a section still pages on its
+//             2nd failed attempt once its counter restarts — bounded, and
+//             named by the console.warn below.
+// shouldFail additionally arms on the systematic-outage threshold. hard and
+// threshold work regardless of the book's state.
+export type RunExit = {
+	hard: string[];
+	repeats: string[];
+	stale: string[];
+	bookUnreadable: boolean;
+	shouldFail: boolean;
+	threshold: number;
+};
+
+export const evaluateRunExit = (input: {
+	staleSections: FailureEntry[];
+	indexRead: PreviousJson;
+	totalValidators: number;
+	nowMs: number;
+}): RunExit => {
+	const book = indexBookOf(input.indexRead, input.nowMs);
+	const carried = input.staleSections.some((entry) => entry.servedPrevious);
+	const bookUnreadable = !book.loadable && carried;
+	if (!book.loadable && !carried) {
+		console.warn(
+			"WARN: previous index.json unreadable and nothing is served from previous data — the miss book rebuilds from nothing this run; a forgotten counter pages on its 2nd failed attempt",
+		);
+	}
+	// indexBookOf's sanitizer (the one normalizeStaleRecords filter):
+	// expired/corrupt records are not open.
+	const previousKeys = book.loadable
+		? new Set(book.normalized.keys())
+		: new Set<string>();
+	const hard: string[] = [];
+	const repeats: string[] = [];
+	const stale: string[] = [];
+	for (const entry of input.staleSections) {
+		if (!entry.servedPrevious) {
+			hard.push(entry.key);
+		} else if (previousKeys.has(entry.key)) {
+			repeats.push(entry.key);
+		} else {
+			stale.push(entry.key);
+		}
+	}
+	return {
+		hard,
+		repeats,
+		stale,
+		bookUnreadable,
+		shouldFail:
+			hard.length > 0 ||
+			repeats.length > 0 ||
+			bookUnreadable ||
+			input.staleSections.length > failureThreshold(input.totalValidators),
+		threshold: failureThreshold(input.totalValidators),
+	};
+};
+
+// The whole untested tail of run(), behind ONE exported pure function so the
+// published fields and the gate inputs share a single tested source. run()
+// does nothing clever: call this, serialize indexFields verbatim, print the
+// gate's verdict, exit on its word. That is what pins the wiring — a dropped
+// `stale`, a previous book never reaching the gate, or a totalValidators
+// that never reaches the threshold fails the suite here instead of leaving
+// the cron permanently green.
+export type IndexRunInput = {
+	indexRead: PreviousJson;
+	staleSections: FailureEntry[];
+	refetchedKeys: Set<string>;
+	currentVoteAccounts: string[];
+	totalValidators: number;
+	nowMs: number;
+	generatedAt: string;
+	epoch: number | null;
+	validatorSetSource: string;
+	failed: string[];
+	failures: string[];
+	validators: {
+		voteAccount: string;
+		identity: string | null;
+		name: string | null;
+	}[];
+};
+
+export const evaluateIndexRun = (input: IndexRunInput): {
+	gate: RunExit;
+	staleState: StaleRecord[];
+	indexFields: Record<string, unknown>;
+} => {
+	const book = indexBookOf(input.indexRead, input.nowMs);
+	const gate = evaluateRunExit(input);
+	// The miss book merge happens once, from the now-final sinks (see
+	// StaleRecord). An UNREADABLE book merges from nothing — republishing
+	// the previous book unchanged is genuinely not achievable when the read
+	// failed (its bytes were never parsed and are not retained), so the
+	// rebuilt-from-nothing [] goes out with the red run the bookUnreadable
+	// arm raises, and that red run is what tells a human to restore the
+	// book from the publish history.
+	const staleState = buildStaleState(
+		book.loadable ? book.stale : [],
+		input.staleSections,
+		input.refetchedKeys,
+		input.currentVoteAccounts,
+		input.nowMs,
+	);
+	return {
+		gate,
+		staleState,
+		// Key ORDER is wire format; must match the published index.json byte
+		// layout exactly, one additive key (`stale`) beside the old ones.
+		indexFields: {
+			$schemaVersion: 1,
+			generatedAt: input.generatedAt,
+			epoch: input.epoch,
+			validatorSetSource: input.validatorSetSource,
+			total: input.totalValidators,
+			wrote: input.totalValidators - input.failed.length,
+			failed: input.failed,
+			// Per-validator fetch failures: without them a cron that served
+			// stale carries looked clean to a reader of the data. generatedAt
+			// already makes index.json change every run, so this cannot cost
+			// extra commits. `stale` is the machine-readable miss book beside
+			// the human-readable log line: one record per key still served
+			// from previous data (when the carry started, when an attempt last
+			// touched it, how many consecutive attempts missed it) — the only
+			// home the repeat alarm arm has, since per-validator files are
+			// timestamp-free and `failures` alone is cadence-blind. Sorted by
+			// key, [] when nothing is stale, so its bytes are stable while the
+			// state is.
+			failures: input.failures,
+			stale: staleState,
+			validators: input.validators,
+		},
+	};
+};
+
+// Operator-visible renderings of the miss book, exported (and called by
+// run()) so the test suite can pin the exact console bytes. The summary
+// line names the OLDEST firstStaleAt in the published book — purely
+// diagnostic, deterministic (earliest parseable stamp wins; unparseable
+// stamps from a tampered file are ignored) — and drops the clause entirely
+// when the book is empty. The per-line annotation tags a published failure
+// string whose key has an open record with how long it has been stale.
+// THE TWO HALVES OF THE SUMMARY LINE HAVE DIFFERENT SOURCES, BY DESIGN
+// (pinned by a test): staleCount is gate.stale.length — sections this run
+// ATTEMPTED and had to carry — while "oldest since" scans the whole
+// published book, which also contains carried-unattempted records, so the
+// oldest stamp can legitimately predate every section being counted. The
+// headline answers "what did this run just serve from cache"; the clause
+// answers "how long has the worst waiter been waiting". A count lower than
+// the book's length is therefore normal (silent, non-due carries are in
+// the book but not in the count), not an undercount to fix silently.
+export const staleSummaryLine = (
+	staleCount: number,
+	threshold: number,
+	staleState: StaleRecord[],
+): string => {
+	let oldest: string | null = null;
+	let oldestMs = Infinity;
+	for (const record of staleState) {
+		const ms = Date.parse(record.firstStaleAt);
+		if (!Number.isNaN(ms) && ms < oldestMs) {
+			oldestMs = ms;
+			oldest = record.firstStaleAt;
+		}
+	}
+	return (
+		`Stale sections served from previous data: ${staleCount} (threshold ${threshold}${
+			oldest === null ? "" : `, oldest since ${oldest}`
+		}) — not failing`
+	);
+};
+
+export const annotateFailureLine = (
+	failureLine: string,
+	staleState: StaleRecord[],
+): string => {
+	for (const record of staleState) {
+		// Published failure strings are `${key} ${detail}`, so the key is the
+		// whole line up to the first separator the key itself cannot contain.
+		if (failureLine.startsWith(`${record.key} `)) {
+			return `${failureLine} (stale since ${record.firstStaleAt})`;
+		}
+	}
+	return failureLine;
 };
 
 const stripKeys =
@@ -506,10 +1089,20 @@ const stripKeys =
 
 // Fetches only the sections due this run. Anything not due is carried forward
 // at build time and must NOT appear here — a carried section is never marked
-// skipped_stale (that reason is internal only, spec 2). A failed fetch still
-// reports (run exits non-zero either way), but when buildFiles will serve the
-// previous ok:true payload for it, the collected failure says so explicitly.
-const fetchDueSections = async (
+// skipped_stale (that reason is internal only, spec 2). Three sinks, fed on
+// mutually exclusive paths: a genuine fetch failure lands exactly ONE entry
+// in each of `failures` (published wire format) and `staleSections` (gate +
+// miss book input, index-aligned); a section that got an AUTHORITATIVE
+// ANSWER this run — ok:true, or the expected not_found/not_recorded states —
+// adds its key to `refetchedKeys`. The miss book drops such records: the
+// page now shows a fresh authoritative payload rather than carried data, and
+// an open record left behind could only manufacture a false "second
+// consecutive failed attempt" later. When
+// buildFiles will serve the previous payload, the collected failure
+// says so explicitly and the structured entry (servedPrevious) lets the exit
+// gate decide blip vs breakage. Exported with an injectable fetcher so the
+// node:test suite can prove the sinks behave on the real code path.
+export const fetchDueSections = async (
 	baseUrl: string,
 	voteAccount: string,
 	identity: string | null,
@@ -517,6 +1110,9 @@ const fetchDueSections = async (
 	isDue: (section: string) => boolean,
 	previousSections: Record<string, unknown> | null,
 	failures: string[],
+	staleSections: FailureEntry[],
+	refetchedKeys: Set<string>,
+	fetchJson: (baseUrl: string, endpoint: string) => Promise<unknown> = fetchUpstream,
 ): Promise<Record<string, Section>> => {
 	const due = (section: string) => force || isDue(section);
 	const attempts: { section: string; url: string; strip?: string[] }[] = [];
@@ -555,7 +1151,7 @@ const fetchDueSections = async (
 	const results = await Promise.all(
 		attempts.map(async ({ section, url, strip }) => {
 			try {
-				let data: unknown = await fetchUpstream(baseUrl, url);
+				let data: unknown = await fetchJson(baseUrl, url);
 				if (strip) {
 					data = stripKeys(strip)(data);
 				}
@@ -570,6 +1166,10 @@ const fetchDueSections = async (
 						Array.isArray(recentBlocks) &&
 						recentBlocks.length === 0
 					) {
+						// An authoritative 200 with the intended app gap
+						// (spec 0): the page shows THIS state, not carried
+						// data, so it pays off any open miss-book record.
+						refetchedKeys.add(failureKey(voteAccount, section));
 						return [
 							section,
 							{
@@ -580,10 +1180,14 @@ const fetchDueSections = async (
 						];
 					}
 				}
+				refetchedKeys.add(failureKey(voteAccount, section));
 				return [section, { ok: true, data } as Section];
 			} catch (error) {
 				if (isVoteNotFound(error)) {
 					// Not in the current voting set — normal state, spec 2.3.
+					// Authoritative answer, so — as for not_recorded above —
+					// it pays off any open miss-book record.
+					refetchedKeys.add(failureKey(voteAccount, section));
 					return [
 						section,
 						{
@@ -594,13 +1198,16 @@ const fetchDueSections = async (
 					];
 				}
 				const detail = (error as Error).message;
-				// The run stays red either way (spec: failures still recorded); the
-				// wording tells the operator whether the page kept its good data.
+				// The published/log string is index.json wire format and must
+				// stay byte-stable; the wording tells the operator whether the
+				// page kept its good data, and the structured entry decides
+				// (with the exit gate) whether this is a blip or breakage.
+				const carriable = hasCarriablePrevious(previousSections, section);
+				const key = failureKey(voteAccount, section);
 				failures.push(
-					hasCarriablePrevious(previousSections, section)
-						? `${voteAccount}: ${section} fetch failed: ${detail}, serving previous data`
-						: `${voteAccount}: ${section} fetch failed: ${detail}`,
+					`${key} ${detail}${carriable ? ", serving previous data" : ""}`,
 				);
+				staleSections.push({ key, servedPrevious: carriable });
 				return [
 					section,
 					{ ok: false, reason: "upstream_error", detail } as Section,
@@ -910,14 +1517,29 @@ const run = async () => {
 	const startedAt = Date.now();
 	const localData = loadLocalValidatorData();
 	const failures: string[] = [];
+	// Index-aligned with `failures` (pushed at the same two sites): the exit
+	// gate and the miss book's input. `failures` itself is published wire
+	// format. refetchedKeys records the success path, so the miss book knows
+	// which previous records a fresh payload just paid off.
+	const staleSections: FailureEntry[] = [];
+	const refetchedKeys = new Set<string>();
 
-	// The previous index carries the two things we need: the collapse-gate
-	// total and the run-level age clock. Reading it is non-fatal.
-	const previousIndexRaw = await fetchPreviousJson(
+	// The previous index carries the three things we need: the collapse-gate
+	// total, the run-level age clock, and last run's `stale` miss book (the
+	// only home for repeat/age alarm state while per-validator files stay
+	// timestamp-free). Reading it is non-fatal HERE — but absent-vs-unreadable
+	// stays on the read result: evaluateRunExit turns "could not load the
+	// book while stale carries were served" into a red run instead of
+	// letting a failed read masquerade as "there is no previous data".
+	const indexRead = await readPreviousJson(
 		"index.json",
 		options.outDir,
+		options.publishedBaseUrl ?? PUBLISHED_BASE_URL,
 	);
-	const previousIndex = isRecord(previousIndexRaw) ? previousIndexRaw : null;
+	const previousIndex =
+		indexRead.status === "found" && isRecord(indexRead.data)
+			? indexRead.data
+			: null;
 	const previousTotal =
 		previousIndex && typeof previousIndex.total === "number"
 			? previousIndex.total
@@ -1007,6 +1629,7 @@ const run = async () => {
 				const previous = await fetchPreviousJson(
 					`${voteAccount}.json`,
 					options.outDir,
+					options.publishedBaseUrl ?? PUBLISHED_BASE_URL,
 				);
 				const previousSections =
 					isRecord(previous) && isRecord(previous.sections)
@@ -1022,6 +1645,8 @@ const run = async () => {
 						!hasPreviousSection(section, previousSections) || isDue(section),
 					previousSections,
 					failures,
+					staleSections,
+					refetchedKeys,
 				);
 				return { voteAccount, info: local, previous, fresh };
 			}),
@@ -1037,6 +1662,11 @@ const run = async () => {
 	// already fetched this run — never a second probe.
 	let clusterEpochs: Record<string, unknown>[] | null = null;
 	let freshClusterContent: string | null = null;
+	// Set (not pushed) on a cluster fetch failure; the entry lands in both
+	// sinks only after the previous-cluster.json fallback below has run, so
+	// servedPrevious can say what was ACTUALLY served. Pushing inside the
+	// catch would hard-wire every transient 502 as red.
+	let clusterFetchFailure: string | null = null;
 	const ranksEpochValues = phaseA
 		.map((item) => item.fresh.ranks)
 		.filter((section): section is { ok: true; data: unknown } =>
@@ -1070,8 +1700,16 @@ const run = async () => {
 				$schemaVersion: 1,
 				epochs: clusterEpochs,
 			});
+			// Fresh cluster data pays off any miss book record for this key.
+			// Only after the "no epochs" throw above: an empty 200 is NOT a
+			// successful refetch and must not wipe the record.
+			refetchedKeys.add(failureKey(null, "cluster-epochs"));
 		} catch (error) {
-			failures.push(`cluster-epochs fetch failed: ${(error as Error).message}`);
+			// Recorded, not pushed: the failure line keeps its exact published
+			// bytes, but the sink entries wait for the carry decision below.
+			clusterFetchFailure = `${failureKey(null, "cluster-epochs")} ${
+				(error as Error).message
+			}`;
 		}
 	} else {
 		console.error(
@@ -1084,6 +1722,7 @@ const run = async () => {
 	const previousClusterRaw = await fetchPreviousJson(
 		"cluster.json",
 		options.outDir,
+		options.publishedBaseUrl ?? PUBLISHED_BASE_URL,
 	);
 	if (clusterEpochs === null) {
 		const previousCluster = isRecord(previousClusterRaw)
@@ -1092,6 +1731,18 @@ const run = async () => {
 		if (previousCluster.length > 0) {
 			clusterEpochs = previousCluster;
 		}
+	}
+	if (clusterFetchFailure !== null) {
+		// Pushed here, after the fallback: servedPrevious reflects whether a
+		// previous cluster payload was really served. A first run has no
+		// fallback at all (clusterEpochs stays null), so it stays fatal. The
+		// key is section-only, so the miss book's delisting filter never
+		// touches it.
+		failures.push(clusterFetchFailure);
+		staleSections.push({
+			key: failureKey(null, "cluster-epochs"),
+			servedPrevious: clusterEpochs !== null,
+		});
 	}
 
 	const epochFromIndex =
@@ -1105,20 +1756,23 @@ const run = async () => {
 		nowMs,
 	);
 
-	const indexContent = serialize({
-		$schemaVersion: 1,
+	// The whole tail decision — gate, miss book, and the exact published
+	// fields — comes from ONE call (see evaluateIndexRun for why): run()
+	// just serializes what it returns and acts on its verdict.
+	const { gate, staleState, indexFields } = evaluateIndexRun({
+		indexRead,
+		staleSections,
+		refetchedKeys,
+		currentVoteAccounts: voteAccounts,
+		totalValidators: voteAccounts.length,
+		nowMs,
 		generatedAt: new Date().toISOString(),
 		epoch: epoch ?? epochFromIndex,
 		// Named for what the set actually is since the site-list union: the
 		// stakebot targets plus every validator the website has a page for.
 		// Free-form on the reader side (z.string()), nothing branches on it.
 		validatorSetSource: "stakebot+siteList",
-		total: voteAccounts.length,
-		wrote: voteAccounts.length - failed.length,
 		failed,
-		// Per-validator fetch failures: without them a cron that served stale
-		// carries looked clean to a reader of the data. generatedAt already makes
-		// index.json change every run, so this cannot cost extra commits.
 		failures,
 		validators: phaseA.map((item) => ({
 			voteAccount: item.voteAccount,
@@ -1130,7 +1784,7 @@ const run = async () => {
 	// Byte-stability: never re-commit a file whose bytes are unchanged (the
 	// gate itself is the module-level unchanged(), shared with cluster.json).
 	const filesToCommit: { path: string; content: string }[] = [
-		{ path: "validator-metrics/index.json", content: indexContent },
+		{ path: "validator-metrics/index.json", content: serialize(indexFields) },
 	];
 	if (freshClusterContent !== null) {
 		if (options.outDir || !unchanged(previousClusterRaw, freshClusterContent)) {
@@ -1208,16 +1862,57 @@ const run = async () => {
 		);
 	}
 
-	// Same discipline as bot.ts: publish happened above; now make the workflow
-	// red for anything that genuinely failed upstream.
-	if (failures.length > 0) {
+	// Same discipline as bot.ts: publish happened above (a red run still
+	// publishes, and the published book is the receipt for what this run
+	// saw); then make the workflow red only for what genuinely broke — blank
+	// data, a key whose FAILED attempt this run finds an un-expired record
+	// already open in the miss book (second consecutive failed attempt; the
+	// run that merely carried it in between stays green, and a record too
+	// quiet to be "consecutive" is expired before it can page), a miss book
+	// that could not be loaded while stale carries were being served, or an
+	// outage too big to be a blip. The whole decision lives in
+	// evaluateIndexRun/evaluateRunExit (exported, tested on the real path).
+	// First blips served from previous data are loud but green.
+	// One source for the headline count: exactly the classified entries, so
+	// the count, the reason list and shouldFail can never disagree. (The
+	// book-unreadable arm does an exit 1 via shouldFail but adds no count:
+	// it is not a fetch failure, and it can only arm when at least one
+	// carried entry is already counted in `stale`.)
+	const failureCount =
+		gate.hard.length + gate.repeats.length + gate.stale.length;
+	if (gate.shouldFail) {
+		const reasons: string[] = [];
+		if (gate.hard.length > 0) {
+			reasons.push(
+				`${gate.hard.length} had no previous data to serve (reader would see blanks)`,
+			);
+		}
+		if (gate.repeats.length > 0) {
+			reasons.push(
+				`${gate.repeats.length} failed again with their miss book record already open (second consecutive failed attempt)`,
+			);
+		}
+		if (failureCount > gate.threshold) {
+			reasons.push(
+				`${failureCount} failures is over the systematic-outage threshold ${gate.threshold}`,
+			);
+		}
+		if (gate.bookUnreadable) {
+			reasons.push(
+				"previous index.json unreadable: the miss book could not be loaded, so stale carries cannot be verified and republishing would reset it",
+			);
+		}
 		console.error(
-			`Failing run: ${failures.length} fetch failure(s) (data for everything else was still saved):`,
+			`Failing run: ${failureCount} fetch failure(s) (${reasons.join("; ")}); data for everything else was still saved:`,
 		);
 		for (const failure of failures) {
-			console.error(` - ${failure}`);
+			console.error(` - ${annotateFailureLine(failure, staleState)}`);
 		}
 		process.exit(1);
+	} else if (gate.stale.length > 0) {
+		// Green path: loud about the carries on the normal stream — a healthy
+		// run must not put its summary into the Actions error annotations.
+		console.log(staleSummaryLine(gate.stale.length, gate.threshold, staleState));
 	}
 };
 
