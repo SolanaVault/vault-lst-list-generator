@@ -56,14 +56,6 @@
         "sampleIntervalMs": 60000,
         "epochs": [
           {
-            "epoch": 1075,
-            "startAt": 1793602146109,
-            "endAt": 1793694604763,
-            "partial": false,
-            "delinquentMs": 0,
-            "incidents": 0
-          },
-          {
             "epoch": 1076,
             "startAt": 1793694604763,
             "endAt": 1793787184447,
@@ -286,6 +278,14 @@
             "partial": false,
             "delinquentMs": 0,
             "incidents": 0
+          },
+          {
+            "epoch": 1104,
+            "startAt": 1796291704034,
+            "endAt": 1796384344048,
+            "partial": false,
+            "delinquentMs": 30915500,
+            "incidents": 1
           }
         ],
         "incidents": [
@@ -361,13 +361,13 @@
       "data": {
         "version": "4.5.0-rc.1",
         "commissionPct": 0,
-        "delinquent": true,
-        "lastVote": 476999633,
-        "rootSlot": 476999573,
-        "skipRatePct": 6666.667,
-        "epochCredits": 4118091457,
-        "credits": 995839376648,
-        "activatedStakeSol": 175509.643840207,
+        "delinquent": false,
+        "lastVote": 477365140,
+        "rootSlot": 477365053,
+        "skipRatePct": 0,
+        "epochCredits": 437174817,
+        "credits": 1006414446414,
+        "activatedStakeSol": 175364.492367052,
         "sfdp": {
           "identity": "8AkVj5aAtJ27tYXeq89cnSf68V43NarFHMx2iSDjZv7c",
           "participant": {
@@ -443,13 +443,13 @@
       "ok": true,
       "data": {
         "basis": "cluster_epoch_average",
-        "epoch": 1103,
-        "leaderSlotsPerEpoch": 179,
-        "blockRewardsSol": 2.3,
-        "mevSol": 0.65,
+        "epoch": 1104,
+        "leaderSlotsPerEpoch": 180,
+        "blockRewardsSol": 2.32,
+        "mevSol": 0.71,
         "commissionPct": 0,
-        "clusterAvgRewardsPerLeaderSlotSol": 0.0128289,
-        "clusterEpoch": 1103
+        "clusterAvgRewardsPerLeaderSlotSol": 0.012894,
+        "clusterEpoch": 1104
       }
     }
   }
