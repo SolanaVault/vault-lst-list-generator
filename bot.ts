@@ -18,6 +18,7 @@ import { fetchSafeJsonWithRetry, isSafeHttpsUrl } from "./helpers/safeUrl";
 import { restorePreviousMetadata } from "./helpers/merge";
 import { extractStoredRows, mergeVlpHistory } from "./helpers/vlpHistory";
 import { createFailoverConnection } from "./helpers/vendor/failoverRpcFetch";
+import { fetchDuneResults } from "./helpers/dune";
 
 const LIQUID_UNSTAKER_POOL_ACCOUNT = new PublicKey(
   "9nyw5jxhzuSs88HxKJyDCsWBZMhxj2uNXsFcyHF5KBAb"
@@ -241,15 +242,14 @@ const getStakePoolProgramLsts = async (
 };
 
 const getVLPAPY = async () => {
-  const response = await fetch(
-    `https://api.dune.com/api/v1/query/5304965/results?limit=1000&sort_by=block_slot+desc`,
-    {
-      headers: {
-        "x-dune-api-key": process.env.DUNE_API_KEY!,
-      },
-    }
+  // fetchDuneResults retries transient Dune/gateway failures (5xx, timeouts,
+  // non-JSON bodies, {"error":...} envelopes) so a single blip no longer reddens
+  // the cron. The "no results" check below now fires only on a clean response
+  // that genuinely came back empty.
+  const data = await fetchDuneResults(
+    5304965,
+    "limit=1000&sort_by=block_slot+desc"
   );
-  const data = await response.json();
   if (!data.result?.rows?.length) {
     console.error("Dune VLP APY response:", JSON.stringify(data, null, 2));
     throw new Error("Dune VLP APY query returned no results");
@@ -284,15 +284,12 @@ const readStoredDuneRows = async () => {
 };
 
 const getStakePoolAPY = async () => {
-  const response = await fetch(
-    `https://api.dune.com/api/v1/query/3936523/results?limit=1000&sort_by=block_date+desc`,
-    {
-      headers: {
-        "x-dune-api-key": process.env.DUNE_API_KEY!,
-      },
-    }
+  // See getVLPAPY: fetchDuneResults absorbs transient Dune/gateway failures; the
+  // "no results" check now only trips on a clean-but-empty response.
+  const data = await fetchDuneResults(
+    3936523,
+    "limit=1000&sort_by=block_date+desc"
   );
-  const data = await response.json();
   if (!data.result?.rows?.length) {
     console.error("Dune Stake Pool APY response:", JSON.stringify(data, null, 2));
     throw new Error("Dune Stake Pool APY query returned no results");
