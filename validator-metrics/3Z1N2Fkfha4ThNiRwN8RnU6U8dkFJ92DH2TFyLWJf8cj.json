@@ -62,14 +62,6 @@
         "sampleIntervalMs": 60000,
         "epochs": [
           {
-            "epoch": 1090,
-            "startAt": 1794993124551,
-            "endAt": 1795086184487,
-            "partial": false,
-            "delinquentMs": 0,
-            "incidents": 0
-          },
-          {
             "epoch": 1091,
             "startAt": 1795086184487,
             "endAt": 1795179184315,
@@ -292,15 +284,23 @@
             "partial": false,
             "delinquentMs": 93780411,
             "incidents": 1
+          },
+          {
+            "epoch": 1119,
+            "startAt": 1797684604449,
+            "endAt": 1797778086545,
+            "partial": false,
+            "delinquentMs": 93450850,
+            "incidents": 1
           }
         ],
         "incidents": [
           {
             "startedAt": 1795736471915,
-            "endedAt": null,
-            "durationMs": 2032577562,
+            "endedAt": 1797778055299,
+            "durationMs": 2041583384,
             "startSlot": 474335999,
-            "endSlot": null
+            "endSlot": 483840231
           }
         ]
       }
@@ -343,12 +343,12 @@
       "data": {
         "version": "4.5.0",
         "commissionPct": 5,
-        "delinquent": true,
-        "lastVote": 474335999,
-        "rootSlot": 474335999,
+        "delinquent": false,
+        "lastVote": 484043185,
+        "rootSlot": 484043185,
         "skipRatePct": null,
-        "epochCredits": 0,
-        "credits": 0,
+        "epochCredits": 8935168,
+        "credits": 86643346657,
         "activatedStakeSol": 258.525799131,
         "sfdp": {
           "identity": "9Wmaz9VPpEnH67ZqrvYd9bcH66DtsGaEKcSQE1ac5wkf",
