@@ -56,14 +56,6 @@
         "sampleIntervalMs": 60000,
         "epochs": [
           {
-            "epoch": 1092,
-            "startAt": 1795179184315,
-            "endAt": 1795272064656,
-            "partial": false,
-            "delinquentMs": 3356880,
-            "incidents": 3
-          },
-          {
             "epoch": 1093,
             "startAt": 1795272064656,
             "endAt": 1795364944687,
@@ -286,6 +278,14 @@
             "partial": false,
             "delinquentMs": 0,
             "incidents": 0
+          },
+          {
+            "epoch": 1121,
+            "startAt": 1797871504064,
+            "endAt": 1797965103976,
+            "partial": false,
+            "delinquentMs": 0,
+            "incidents": 0
           }
         ],
         "incidents": [
@@ -351,27 +351,6 @@
             "durationMs": 621045,
             "startSlot": 472420748,
             "endSlot": 472423526
-          },
-          {
-            "startedAt": 1795204854067,
-            "endedAt": 1795205434729,
-            "durationMs": 580662,
-            "startSlot": 471863898,
-            "endSlot": 471866443
-          },
-          {
-            "startedAt": 1795203416404,
-            "endedAt": 1795203814990,
-            "durationMs": 398586,
-            "startSlot": 471857207,
-            "endSlot": 471858933
-          },
-          {
-            "startedAt": 1795199937090,
-            "endedAt": 1795202314722,
-            "durationMs": 2377632,
-            "startSlot": 471841031,
-            "endSlot": 471851935
           }
         ]
       }
@@ -496,13 +475,13 @@
       "ok": true,
       "data": {
         "basis": "cluster_epoch_average",
-        "epoch": 1120,
+        "epoch": 1121,
         "leaderSlotsPerEpoch": 88,
-        "blockRewardsSol": 0.89,
+        "blockRewardsSol": 1.13,
         "mevSol": 0.31,
         "commissionPct": 5,
-        "clusterAvgRewardsPerLeaderSlotSol": 0.0100777,
-        "clusterEpoch": 1120
+        "clusterAvgRewardsPerLeaderSlotSol": 0.0128545,
+        "clusterEpoch": 1121
       }
     }
   }
