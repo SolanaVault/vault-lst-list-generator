@@ -56,14 +56,6 @@
         "sampleIntervalMs": 60000,
         "epochs": [
           {
-            "epoch": 1091,
-            "startAt": 1795086184487,
-            "endAt": 1795179184315,
-            "partial": false,
-            "delinquentMs": 0,
-            "incidents": 0
-          },
-          {
             "epoch": 1092,
             "startAt": 1795179184315,
             "endAt": 1795272064656,
@@ -286,13 +278,21 @@
             "partial": false,
             "delinquentMs": 93482096,
             "incidents": 1
+          },
+          {
+            "epoch": 1120,
+            "startAt": 1797778086545,
+            "endAt": 1797871504064,
+            "partial": false,
+            "delinquentMs": 93417519,
+            "incidents": 1
           }
         ],
         "incidents": [
           {
             "startedAt": 1796307486783,
             "endedAt": null,
-            "durationMs": 1559006236,
+            "durationMs": 1592344369,
             "startSlot": 477001832,
             "endSlot": null
           }
@@ -408,13 +408,13 @@
       "ok": true,
       "data": {
         "basis": "cluster_epoch_average",
-        "epoch": 1119,
+        "epoch": 1120,
         "leaderSlotsPerEpoch": 1,
         "blockRewardsSol": 0.01,
         "mevSol": 0,
         "commissionPct": 5,
-        "clusterAvgRewardsPerLeaderSlotSol": 0.009509,
-        "clusterEpoch": 1119
+        "clusterAvgRewardsPerLeaderSlotSol": 0.0100777,
+        "clusterEpoch": 1120
       }
     }
   }
