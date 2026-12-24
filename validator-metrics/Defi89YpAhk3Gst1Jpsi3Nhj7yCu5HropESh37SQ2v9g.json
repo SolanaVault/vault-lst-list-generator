@@ -62,14 +62,6 @@
         "sampleIntervalMs": 60000,
         "epochs": [
           {
-            "epoch": 1094,
-            "startAt": 1795364944687,
-            "endAt": 1795457884902,
-            "partial": false,
-            "delinquentMs": 14379684,
-            "incidents": 1
-          },
-          {
             "epoch": 1095,
             "startAt": 1795457884902,
             "endAt": 1795550764524,
@@ -292,15 +284,23 @@
             "partial": false,
             "delinquentMs": 108000,
             "incidents": 1
+          },
+          {
+            "epoch": 1123,
+            "startAt": 1798058644019,
+            "endAt": 1798152184058,
+            "partial": false,
+            "delinquentMs": 93509987,
+            "incidents": 1
           }
         ],
         "incidents": [
           {
             "startedAt": 1798058536019,
-            "endedAt": null,
-            "durationMs": 61865941,
+            "endedAt": 1798152154006,
+            "durationMs": 93617987,
             "startSlot": 485135999,
-            "endSlot": null
+            "endSlot": 485568138
           },
           {
             "startedAt": 1797602686077,
@@ -350,13 +350,6 @@
             "durationMs": 1760826,
             "startSlot": 473087621,
             "endSlot": 473095709
-          },
-          {
-            "startedAt": 1795440715128,
-            "endedAt": 1795455094812,
-            "durationMs": 14379684,
-            "startSlot": 472960606,
-            "endSlot": 473027334
           }
         ]
       }

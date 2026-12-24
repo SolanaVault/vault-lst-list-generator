@@ -56,14 +56,6 @@
         "sampleIntervalMs": 60000,
         "epochs": [
           {
-            "epoch": 1094,
-            "startAt": 1795364944687,
-            "endAt": 1795457884902,
-            "partial": false,
-            "delinquentMs": 0,
-            "incidents": 0
-          },
-          {
             "epoch": 1095,
             "startAt": 1795457884902,
             "endAt": 1795550764524,
@@ -286,9 +278,24 @@
             "partial": false,
             "delinquentMs": 0,
             "incidents": 0
+          },
+          {
+            "epoch": 1123,
+            "startAt": 1798058644019,
+            "endAt": 1798152184058,
+            "partial": false,
+            "delinquentMs": 388349,
+            "incidents": 1
           }
         ],
         "incidents": [
+          {
+            "startedAt": 1798145705671,
+            "endedAt": 1798146094020,
+            "durationMs": 388349,
+            "startSlot": 485538409,
+            "endSlot": 485540090
+          },
           {
             "startedAt": 1796987136460,
             "endedAt": 1796987554035,
