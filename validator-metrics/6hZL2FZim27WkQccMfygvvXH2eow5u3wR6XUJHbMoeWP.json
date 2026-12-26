@@ -56,14 +56,6 @@
         "sampleIntervalMs": 60000,
         "epochs": [
           {
-            "epoch": 1095,
-            "startAt": 1795457884902,
-            "endAt": 1795550764524,
-            "partial": false,
-            "delinquentMs": 0,
-            "incidents": 0
-          },
-          {
             "epoch": 1096,
             "startAt": 1795550764524,
             "endAt": 1795643644156,
@@ -286,6 +278,14 @@
             "partial": false,
             "delinquentMs": 0,
             "incidents": 0
+          },
+          {
+            "epoch": 1124,
+            "startAt": 1798152184058,
+            "endAt": 1798245603909,
+            "partial": false,
+            "delinquentMs": 161819,
+            "incidents": 1
           }
         ],
         "incidents": [
@@ -382,15 +382,15 @@
     "software": {
       "ok": true,
       "data": {
-        "version": "4.5.1",
+        "version": "4.5.2",
         "commissionPct": 5,
         "delinquent": false,
-        "lastVote": 485652348,
-        "rootSlot": 485652303,
-        "skipRatePct": 0,
-        "epochCredits": 4654261720,
-        "credits": 1275825849572,
-        "activatedStakeSol": 165849.081214103,
+        "lastVote": 486051302,
+        "rootSlot": 486051232,
+        "skipRatePct": 1666.667,
+        "epochCredits": 2862616984,
+        "credits": 1295870544014,
+        "activatedStakeSol": 165777.548338399,
         "sfdp": {
           "identity": "BerADEqg5CaTB46FnbbnzyaeCHsKUAuWbdunRjQEiCHi",
           "participant": {
@@ -466,13 +466,13 @@
       "ok": true,
       "data": {
         "basis": "cluster_epoch_average",
-        "epoch": 1123,
+        "epoch": 1124,
         "leaderSlotsPerEpoch": 172,
-        "blockRewardsSol": 2.04,
-        "mevSol": 0.52,
+        "blockRewardsSol": 1.56,
+        "mevSol": 0.4,
         "commissionPct": 5,
-        "clusterAvgRewardsPerLeaderSlotSol": 0.0118623,
-        "clusterEpoch": 1123
+        "clusterAvgRewardsPerLeaderSlotSol": 0.0090557,
+        "clusterEpoch": 1124
       }
     }
   }
