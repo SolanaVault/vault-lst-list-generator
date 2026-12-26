@@ -56,14 +56,6 @@
         "sampleIntervalMs": 60000,
         "epochs": [
           {
-            "epoch": 1095,
-            "startAt": 1795457884902,
-            "endAt": 1795550764524,
-            "partial": false,
-            "delinquentMs": 0,
-            "incidents": 0
-          },
-          {
             "epoch": 1096,
             "startAt": 1795550764524,
             "endAt": 1795643644156,
@@ -286,6 +278,14 @@
             "partial": false,
             "delinquentMs": 411433,
             "incidents": 1
+          },
+          {
+            "epoch": 1124,
+            "startAt": 1798152184058,
+            "endAt": 1798245603909,
+            "partial": false,
+            "delinquentMs": 0,
+            "incidents": 0
           }
         ],
         "incidents": [
@@ -346,20 +346,6 @@
       "data": {
         "votePubkey": "DyDjFYB6i51FMHQvB4eKSwGHmgMxVf1i3FWwANAngqyY",
         "epochs": [
-          {
-            "epoch": 1110,
-            "identity": "EAW9vxqogvdPNapq7QTDpiVTHK6o7begUhPVnf854VTc",
-            "scheduledSlots": 104,
-            "checkedSlots": 104,
-            "checkedThroughSlot": 479932339,
-            "producedBlocks": 104,
-            "rewardSol": 0.760053473,
-            "complete": true,
-            "biggestBlock": {
-              "slot": 479570062,
-              "sol": 0.033861432
-            }
-          },
           {
             "epoch": 1111,
             "identity": "EAW9vxqogvdPNapq7QTDpiVTHK6o7begUhPVnf854VTc",
@@ -555,69 +541,23 @@
               "slot": 485568705,
               "sol": 0.086804521
             }
+          },
+          {
+            "epoch": 1125,
+            "identity": "EAW9vxqogvdPNapq7QTDpiVTHK6o7begUhPVnf854VTc",
+            "scheduledSlots": 92,
+            "checkedSlots": 12,
+            "checkedThroughSlot": 486083215,
+            "producedBlocks": 12,
+            "rewardSol": 0.065495495,
+            "complete": false,
+            "biggestBlock": {
+              "slot": 486075181,
+              "sol": 0.012642127
+            }
           }
         ],
         "recentBlocks": [
-          {
-            "slot": 485858100,
-            "epoch": 1124,
-            "sol": 0.003378891
-          },
-          {
-            "slot": 485858101,
-            "epoch": 1124,
-            "sol": 0.002308161
-          },
-          {
-            "slot": 485858102,
-            "epoch": 1124,
-            "sol": 0.002025608
-          },
-          {
-            "slot": 485858103,
-            "epoch": 1124,
-            "sol": 0.003392243
-          },
-          {
-            "slot": 485869188,
-            "epoch": 1124,
-            "sol": 0.002217204
-          },
-          {
-            "slot": 485869189,
-            "epoch": 1124,
-            "sol": 0.002636698
-          },
-          {
-            "slot": 485869190,
-            "epoch": 1124,
-            "sol": 0.004048003
-          },
-          {
-            "slot": 485869191,
-            "epoch": 1124,
-            "sol": 0.005795538
-          },
-          {
-            "slot": 485911928,
-            "epoch": 1124,
-            "sol": 0.008484296
-          },
-          {
-            "slot": 485911929,
-            "epoch": 1124,
-            "sol": 0.005081124
-          },
-          {
-            "slot": 485911930,
-            "epoch": 1124,
-            "sol": 0.002799147
-          },
-          {
-            "slot": 485911931,
-            "epoch": 1124,
-            "sol": 0.002665403
-          },
           {
             "slot": 485946028,
             "epoch": 1124,
@@ -657,6 +597,66 @@
             "slot": 485960691,
             "epoch": 1124,
             "sol": 0.03490935
+          },
+          {
+            "slot": 486018192,
+            "epoch": 1125,
+            "sol": 0.001715848
+          },
+          {
+            "slot": 486018193,
+            "epoch": 1125,
+            "sol": 0.008849956
+          },
+          {
+            "slot": 486018194,
+            "epoch": 1125,
+            "sol": 0.0059346
+          },
+          {
+            "slot": 486018195,
+            "epoch": 1125,
+            "sol": 0.004802564
+          },
+          {
+            "slot": 486075180,
+            "epoch": 1125,
+            "sol": 0.004249203
+          },
+          {
+            "slot": 486075181,
+            "epoch": 1125,
+            "sol": 0.012642127
+          },
+          {
+            "slot": 486075182,
+            "epoch": 1125,
+            "sol": 0.004679348
+          },
+          {
+            "slot": 486075183,
+            "epoch": 1125,
+            "sol": 0.004311707
+          },
+          {
+            "slot": 486083212,
+            "epoch": 1125,
+            "sol": 0.00268717
+          },
+          {
+            "slot": 486083213,
+            "epoch": 1125,
+            "sol": 0.005049513
+          },
+          {
+            "slot": 486083214,
+            "epoch": 1125,
+            "sol": 0.005233083
+          },
+          {
+            "slot": 486083215,
+            "epoch": 1125,
+            "sol": 0.005340376
           }
         ]
       }
@@ -719,12 +719,12 @@
         "version": "4.5.2",
         "commissionPct": 5,
         "delinquent": false,
-        "lastVote": 485652348,
-        "rootSlot": 485652303,
+        "lastVote": 486051302,
+        "rootSlot": 486051232,
         "skipRatePct": 0,
-        "epochCredits": 2843557969,
-        "credits": 912017786241,
-        "activatedStakeSol": 99128.497420544,
+        "epochCredits": 1147557022,
+        "credits": 924138783318,
+        "activatedStakeSol": 99190.835480637,
         "sfdp": {
           "identity": "EAW9vxqogvdPNapq7QTDpiVTHK6o7begUhPVnf854VTc",
           "participant": {
@@ -800,13 +800,13 @@
       "ok": true,
       "data": {
         "basis": "cluster_epoch_average",
-        "epoch": 1123,
+        "epoch": 1124,
         "leaderSlotsPerEpoch": 103,
-        "blockRewardsSol": 1.22,
-        "mevSol": 0.31,
+        "blockRewardsSol": 0.93,
+        "mevSol": 0.24,
         "commissionPct": 5,
-        "clusterAvgRewardsPerLeaderSlotSol": 0.0118623,
-        "clusterEpoch": 1123
+        "clusterAvgRewardsPerLeaderSlotSol": 0.0090557,
+        "clusterEpoch": 1124
       }
     }
   }
