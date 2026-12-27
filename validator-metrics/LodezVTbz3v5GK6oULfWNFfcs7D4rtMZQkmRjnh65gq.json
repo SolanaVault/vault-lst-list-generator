@@ -56,14 +56,6 @@
         "sampleIntervalMs": 60000,
         "epochs": [
           {
-            "epoch": 1096,
-            "startAt": 1795550764524,
-            "endAt": 1795643644156,
-            "partial": false,
-            "delinquentMs": 0,
-            "incidents": 0
-          },
-          {
             "epoch": 1097,
             "startAt": 1795643644156,
             "endAt": 1795736523915,
@@ -286,6 +278,14 @@
             "partial": false,
             "delinquentMs": 0,
             "incidents": 0
+          },
+          {
+            "epoch": 1125,
+            "startAt": 1798245603909,
+            "endAt": 1798338903943,
+            "partial": false,
+            "delinquentMs": 206565,
+            "incidents": 1
           }
         ],
         "incidents": [
@@ -387,15 +387,15 @@
     "software": {
       "ok": true,
       "data": {
-        "version": "4.5.1",
+        "version": "4.5.2",
         "commissionPct": 1,
         "delinquent": false,
-        "lastVote": 486051302,
-        "rootSlot": 486051298,
+        "lastVote": 486443831,
+        "rootSlot": 486443829,
         "skipRatePct": 0,
-        "epochCredits": 1095102658,
-        "credits": 960676696945,
-        "activatedStakeSol": 93066.141237578,
+        "epochCredits": 470461172,
+        "credits": 975093311551,
+        "activatedStakeSol": 93162.060229778,
         "sfdp": {
           "identity": "LodeuWMHPiPj2PUHUyca2bkpFv9HyzR3gaDBmGJ9TSS",
           "participant": {
@@ -471,13 +471,13 @@
       "ok": true,
       "data": {
         "basis": "cluster_epoch_average",
-        "epoch": 1124,
-        "leaderSlotsPerEpoch": 96,
-        "blockRewardsSol": 0.87,
-        "mevSol": 0.22,
+        "epoch": 1125,
+        "leaderSlotsPerEpoch": 97,
+        "blockRewardsSol": 1.01,
+        "mevSol": 0.29,
         "commissionPct": 1,
-        "clusterAvgRewardsPerLeaderSlotSol": 0.0090557,
-        "clusterEpoch": 1124
+        "clusterAvgRewardsPerLeaderSlotSol": 0.0104221,
+        "clusterEpoch": 1125
       }
     }
   }
